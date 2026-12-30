@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dbe9ee">
+<title>DAME — Checkers</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="brand" href="#play">DAME</a>
+  <nav class="tabs" aria-label="Main">
+    <button type="button" class="tab" data-view="play" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>Play</button>
+    <button type="button" class="tab" data-view="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Dashboard</button>
+    <button type="button" class="tab" data-view="account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-5 8-5s6.5 1 8 5"/></svg>Account</button>
+  </nav>
+  <button type="button" class="who" id="whoChip" data-view="account">Sign in</button>
+</header>
+
+<p class="net" id="netBanner" role="status" hidden></p>
+
+<main id="main">
+  <section id="playView" class="play" aria-label="Play">
+    <div class="player player-top" id="topPlayer">
+      <span class="disc black" id="topDisc"></span>
+      <span class="player-name" id="topName">Black</span>
+      <span class="player-pieces" id="topPieces">20 pieces</span>
+      <span class="player-time" id="topTime"></span>
+    </div>
+    <div class="board-area">
+      <div class="board" id="board" role="group" aria-label="Checkers board. Use the arrow keys to move between squares."></div>
+    </div>
+    <div class="player player-bottom" id="bottomPlayer">
+      <span class="disc white" id="bottomDisc"></span>
+      <span class="player-name" id="bottomName">White</span>
+      <span class="player-pieces" id="bottomPieces">20 pieces</span>
+      <span class="player-time" id="bottomTime"></span>
+    </div>
+
+    <div class="side">
+      <div class="turn-card" aria-live="polite">
+        <h1 id="turn">White's turn</h1>
+        <p id="msg">Select a piece to move.</p>
+      </div>
+
+      <section class="lobby" id="lobby" aria-labelledby="lobbyTitle">
+        <h2 id="lobbyTitle">Play online</h2>
+        <div class="pair" id="modes">
+          <button type="button" class="btn primary" id="quickButton">Quick match</button>
+          <button type="button" class="btn" id="friendButton">Play a friend</button>
+        </div>
+        <div id="onlineStatus" role="status"></div>
+        <p class="error" id="lobbyMsg" role="alert"></p>
+        <div id="lobbyExtra"></div>
+      </section>
+
+      <div class="controls">
+        <button type="button" class="btn quiet" id="newGameButton">New game</button>
+        <button type="button" class="btn quiet" id="flipButton">Flip board</button>
+      </div>
+
+      <details class="rules">
+        <summary>How to play</summary>
+        <ul>
+          <li>International draughts on a 10×10 board, 20 pieces each. White moves first.</li>
+          <li>A man moves one square diagonally forward, and captures forward or backward.</li>
+          <li>A King moves and captures any distance along a diagonal.</li>
+          <li>Capturing is compulsory. You must take as many pieces as you can; a King counts as one.</li>
+          <li>Captured pieces leave the board when your turn ends, and cannot be jumped twice.</li>
+          <li>A man becomes a King only if its move ends on the far row.</li>
+          <li>You win when your opponent has no pieces or cannot move.</li>
+          <li>Draws: the same position three times; 25 moves each with only Kings moving and no capture; 16 moves each when three pieces face a lone King; 5 moves each when one or two pieces face a lone King.</li>
+          <li>Online, each turn has a time limit, and either player can offer a draw. It takes both players to agree.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <section id="dashboardView" class="page" aria-labelledby="statsTitle" hidden>
+    <div class="dash-head">
+      <div>
+        <h1 id="statsTitle">Dashboard</h1>
+        <p class="muted" id="dashPlayer">Playing as a guest</p>
+      </div>
+      <button type="button" class="btn primary" id="dashPlay">Play now</button>
+    </div>
+    <p class="notice" id="dashMessage" role="status"></p>
+
+    <div id="dashOnline" hidden>
+      <section class="profile card" aria-label="Your rating and recent form">
+        <div>
+          <p class="muted">Rating</p>
+          <p class="rating" id="dashRating">1200</p>
+          <p class="muted" id="dashRank"></p>
+        </div>
+        <div>
+          <h2>Last 10 games</h2>
+          <ol class="form" id="dashForm" aria-label="Last 10 results, oldest first"></ol>
+          <p class="muted" id="dashStreak"></p>
+        </div>
+      </section>
+
+      <dl class="stats">
+        <div><dt>Online games</dt><dd id="kpiPlayed">0</dd></div>
+        <div><dt>Won</dt><dd id="kpiWon">0</dd></div>
+        <div><dt>Lost</dt><dd id="kpiLost">0</dd></div>
+        <div><dt>Drawn</dt><dd id="kpiDrawn">0</dd></div>
+        <div><dt>Win rate</dt><dd id="kpiRate">0%</dd></div>
+        <div><dt>Best win streak</dt><dd id="kpiStreak">0</dd></div>
+      </dl>
+
+      <div class="dash-grid">
+        <section class="card wide" id="ratingCard">
+          <h2>Rating over time</h2>
+          <div class="chart" id="ratingChart"></div>
+          <details id="ratingDetails"><summary>Show as a table</summary><div class="scroll"><table class="data" id="ratingTable"></table></div></details>
+        </section>
+        <section class="card" id="resultsCard">
+          <h2>Results</h2>
+          <div id="resultBars"></div>
+          <ul class="legend" aria-hidden="true"><li class="won">Won</li><li class="draw">Drawn</li><li class="lost">Lost</li></ul>
+          <h3>How your games ended</h3>
+          <ul class="list" id="endings"></ul>
+        </section>
+        <section class="card wide" id="gamesCard">
+          <h2>Recent games</h2>
+          <table class="data" id="dashGames"></table>
+        </section>
+        <section class="card">
+          <h2>Leaderboard</h2>
+          <table class="data" id="leaders"></table>
+          <p class="muted" id="leadersEmpty">No finished online games yet.</p>
+        </section>
+        <section class="card">
+          <h2>Test wallet</h2>
+          <p class="balance"><span class="muted">No real money</span><b><span id="dashBalance">0</span> RWF</b></p>
+          <button type="button" class="btn quiet" data-view="account">Manage wallet</button>
+        </section>
+      </div>
+    </div>
+
+    <div class="card invite" id="dashGuest">
+      <h2>Get a rating</h2>
+      <p class="muted">Sign in to play people online. Your dashboard then shows your rating, rank, recent form and every game.</p>
+      <button type="button" class="btn" data-view="account">Sign in or create an account</button>
+    </div>
+
+    <section class="device" aria-labelledby="deviceTitle">
+      <h2 id="deviceTitle">On this device</h2>
+      <p class="muted"><span id="devicePlayer">Guest on this device</span>. Two players on one screen, counted for White.</p>
+      <dl class="stats">
+        <div><dt>Games played</dt><dd id="statGames">0</dd></div>
+        <div><dt>Wins</dt><dd id="statWins">0</dd></div>
+        <div><dt>Losses</dt><dd id="statLosses">0</dd></div>
+        <div><dt>Win rate</dt><dd id="statRate">0%</dd></div>
+      </dl>
+      <div class="card"><h3>Recent games</h3><div id="recentActivity" class="list"><p class="muted">No completed games yet.</p></div></div>
+    </section>
+  </section>
+
+  <section id="accountView" class="page" aria-labelledby="accountTitle" hidden>
+    <div class="page-head">
+      <h1 id="accountTitle">Account</h1>
+      <p class="muted">Test money only. No real money moves.</p>
+    </div>
+    <div class="cards">
+      <section class="card" id="serverWallet">
+        <div id="serverAuth">
+          <div class="pair segmented" role="group" aria-label="Sign in or create an account">
+            <button type="button" class="btn" id="modeLogin" aria-pressed="true">Sign in</button>
+            <button type="button" class="btn" id="modeRegister" aria-pressed="false">Create account</button>
+          </div>
+          <form id="authForm" class="stack">
+            <label id="nameField" hidden>Name other players see
+              <input id="serverName" autocomplete="nickname" maxlength="80">
+            </label>
+            <label>Email
+              <input id="serverEmail" type="email" autocomplete="email" inputmode="email" required>
+            </label>
+            <label for="serverPassword">Password</label>
+            <div class="with-button">
+              <input id="serverPassword" type="password" autocomplete="current-password" required>
+              <button type="button" class="btn quiet" id="showPassword" aria-pressed="false">Show</button>
+            </div>
+            <p class="muted" id="passwordHint" hidden>At least 10 characters.</p>
+            <button type="submit" class="btn primary" id="authSubmit">Sign in</button>
+          </form>
+        </div>
+
+        <div id="serverPayments" class="stack" hidden>
+          <div class="row">
+            <p id="serverStatus"></p>
+            <button type="button" class="btn quiet" id="serverLogout">Sign out</button>
+          </div>
+          <p class="balance"><span class="muted">Test balance</span><b><span id="serverBalance">0</span> RWF</b></p>
+          <div class="fields">
+            <label>Amount (RWF)<input id="serverAmount" type="number" inputmode="numeric" min="1" max="1000000" value="1000"></label>
+            <label>Network<select id="serverProvider"><option value="MTN">MTN</option><option value="AIRTEL">Airtel</option></select></label>
+          </div>
+          <label>Mobile money number<input id="serverPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="07XXXXXXXX"></label>
+          <button type="button" class="btn primary" id="serverIrembo">Pay with IremboPay (test)</button>
+          <div class="pair">
+            <button type="button" class="btn" id="serverDeposit">Simulate deposit</button>
+            <button type="button" class="btn" id="serverWithdraw">Simulate withdrawal</button>
+          </div>
+          <button type="button" class="btn quiet" id="serverRefresh">Refresh balance</button>
+          <ul id="serverHistory" class="list"></ul>
+        </div>
+        <p id="serverMessage" class="notice" role="status"></p>
+      </section>
+
+      <section class="card" id="account">
+        <h2>Guest name on this device</h2>
+        <p class="muted" id="accountStatus"></p>
+        <form id="accountForm" class="stack">
+          <label>Display name<input id="playerName" maxlength="24" autocomplete="nickname"></label>
+          <button type="submit" class="btn">Save name</button>
+        </form>
+        <button type="button" class="btn quiet" id="logoutBtn" hidden>Remove name</button>
+      </section>
+
+      <details class="card" id="paymentCenter">
+        <summary>Prize calculator</summary>
+        <p class="muted">A demonstration only. Real deposits and payouts need a verified payment provider and regulatory approval.</p>
+        <div class="stack">
+          <label>Entry fee per player (RWF)<input id="entryFee" type="number" inputmode="numeric" min="0" step="100" value="10000"></label>
+          <label>Payment method<select id="paymentMethod"><option>MTN Mobile Money (planned)</option><option>Airtel Money (planned)</option><option>Bank transfer (planned)</option></select></label>
+          <div id="prizePreview" class="preview"></div>
+          <div class="pair">
+            <button type="button" class="btn" id="payoutButton">Simulate winner payout</button>
+            <button type="button" class="btn quiet" id="historyButton">Show history</button>
+          </div>
+          <p class="muted" id="paymentNotice" role="status"></p>
+          <div id="paymentHistory" class="list"></div>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script src="rules.js"></script>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+<script src="online.js"></script>
+<script src="dashboard.js"></script>
+<script src="account.js"></script>
+</body>
+</html>
