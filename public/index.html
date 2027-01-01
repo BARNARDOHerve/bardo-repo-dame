@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#dbe9ee">
+<meta name="theme-color" content="#ffffff">
 <title>DAME — Checkers</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
@@ -11,14 +11,80 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="topbar">
-  <a class="brand" href="#play">DAME</a>
-  <nav class="tabs" aria-label="Main">
-    <button type="button" class="tab" data-view="play" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>Play</button>
-    <button type="button" class="tab" data-view="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Dashboard</button>
-    <button type="button" class="tab" data-view="account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-5 8-5s6.5 1 8 5"/></svg>Account</button>
-  </nav>
-  <button type="button" class="who" id="whoChip" data-view="account">Sign in</button>
+<aside class="sidebar" id="sidebar" aria-label="Menu">
+  <button type="button" class="edge-toggle" data-menu-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Expand menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div class="side-inner">
+    <a class="brand" href="#stats"><span class="label">DAME</span></a>
+    <nav class="side-scroll" aria-label="Main">
+      <div class="group">
+        <button type="button" class="item" data-route="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg><span class="label">Home</span></button>
+        <button type="button" class="item" data-route="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg><span class="label">Play</span><span class="count" id="countPlay"></span></button>
+        <button type="button" class="item" id="navSearch" data-route="players" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><span class="label">Search players</span></button>
+        <button type="button" class="item" id="sideRules" data-route="how-to-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01"/></svg><span class="label">How to play</span></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="navNew">
+        <p class="group-title" id="navNew">New game</p>
+        <button type="button" class="item" data-route="quick-match"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span class="label">Quick match</span></button>
+        <button type="button" class="item" data-route="play-friend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.8-3.5 3-5 6-5s5.2 1.5 6 5M16 4.5a3.5 3.5 0 0 1 0 6.5M17.5 15c2 .6 3.2 2.3 3.7 5"/></svg><span class="label">Play a friend</span></button>
+        <button type="button" class="item" data-route="join-game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/></svg><span class="label">Join a game</span></button>
+        <button type="button" class="item" data-route="computer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H5zM9 20h6M12 16v4M9 10h.01M15 10h.01M10 13h4"/></svg><span class="label">Play the computer</span></button>
+        <button type="button" class="item" data-route="same-screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></svg><span class="label">Same screen</span></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="navAccount">
+        <p class="group-title" id="navAccount">Account</p>
+        <div class="group-list" id="recordGroup" hidden>
+        <button type="button" class="item" data-route="my-games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></svg><span class="label">My games</span><span class="count" id="countGames"></span></button>
+        <button type="button" class="item" data-route="top-players"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8"/></svg><span class="label">Top players</span><span class="count" id="countRank"></span></button>
+        <button type="button" class="item" data-route="rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span class="label">Rating</span><span class="count" id="countRating"></span></button>
+        </div>
+        <button type="button" class="item" data-route="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-5 8-5s6.5 1 8 5"/></svg><span class="label">Profile</span></button>
+      </div>
+    </nav>
+    <div class="side-account">
+      <div class="guest-actions" id="guestActions">
+        <button type="button" class="item" id="headerSignIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M4 12h11M11 8l4 4-4 4"/></svg><span class="label">Sign in</span></button>
+        <button type="button" class="btn join" id="headerJoin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.8-3.5 3.5-5 7-5 1.4 0 2.700.2 3.700.8M18 14v6M15 17h6"/></svg><span class="label">Join now</span></button>
+      </div>
+      <button type="button" class="item wallet" id="dashWallet" data-view="account" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h12M16 13h.01"/></svg><span class="label"><b><span id="dashBalance">0</span> RWF</b><small>Test wallet</small></span></button>
+      <button type="button" class="user" id="userButton" aria-expanded="false" aria-controls="userMenu" hidden>
+        <span class="avatar" id="userAvatar" aria-hidden="true"></span>
+        <span class="user-text"><b id="userName"></b><small id="userNote"></small></span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+  </div>
+</aside>
+
+<div class="user-menu" id="userMenu" hidden>
+  <div class="user-head">
+    <span class="avatar" id="menuAvatar" aria-hidden="true"></span>
+    <p><b id="menuName"></b><small id="menuEmail"></small></p>
+  </div>
+  <button type="button" class="item" data-view="account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-5 8-5s6.5 1 8 5"/></svg><span class="label">Profile</span></button>
+  <button type="button" class="item" data-view="account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h12M16 13h.01"/></svg><span class="label">Test wallet</span></button>
+  <button type="button" class="item" data-view="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg><span class="label">Home</span></button>
+  <hr>
+  <button type="button" class="item" id="sideLogout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h10M16 8l4 4-4 4"/></svg><span class="label">Sign out</span></button>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="shell" id="shell">
+<header class="banner">
+  <button type="button" class="menu-button" data-menu-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Expand menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><i class="live" id="topDot" hidden></i></button>
+  <img class="banner-art" id="bannerArt" src="art/culture/dancers.webp" alt="" width="333" height="360">
+  <h1 id="bannerTitle">Home</h1>
+  <div class="banner-info">
+    <p id="bannerText"></p>
+    <button type="button" class="banner-user" id="bannerUser" data-view="account">
+      <span class="avatar" id="bannerAvatar" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-5 8-5s6.5 1 8 5"/></svg></span>
+      <span class="banner-name"><b id="bannerName">Guest</b><small id="bannerNote">Not signed in</small></span>
+    </button>
+  </div>
+  <button type="button" class="banner-more" id="bannerMore">
+    <span class="more-text" id="bannerMoreText">Read the rules and how draws work</span>
+    <span class="more-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v6a3 3 0 0 0 3 3h8M14 10l4 4-4 4"/></svg></span>
+  </button>
 </header>
 
 <p class="net" id="netBanner" role="status" hidden></p>
@@ -42,16 +108,25 @@
     </div>
 
     <div class="side">
-      <div class="turn-card" aria-live="polite">
-        <h1 id="turn">White's turn</h1>
+      <div class="turn-card" id="turnCard" aria-live="polite">
+        <h2 id="turn">White's turn</h2>
         <p id="msg">Select a piece to move.</p>
       </div>
 
       <section class="lobby" id="lobby" aria-labelledby="lobbyTitle">
-        <h2 id="lobbyTitle">Play online</h2>
+        <h2 id="lobbyTitle">Play</h2>
         <div class="pair" id="modes">
           <button type="button" class="btn primary" id="quickButton">Quick match</button>
           <button type="button" class="btn" id="friendButton">Play a friend</button>
+          <button type="button" class="btn wide" id="computerButton">Play the computer</button>
+        </div>
+        <div id="computerBox" hidden>
+          <p class="muted" id="levelLabel">Computer level</p>
+          <div class="segmented levels" role="group" aria-labelledby="levelLabel">
+            <button type="button" class="btn" data-level="easy" aria-pressed="false">Easy</button>
+            <button type="button" class="btn" data-level="medium" aria-pressed="true">Medium</button>
+            <button type="button" class="btn" data-level="hard" aria-pressed="false">Hard</button>
+          </div>
         </div>
         <div id="onlineStatus" role="status"></div>
         <p class="error" id="lobbyMsg" role="alert"></p>
@@ -80,93 +155,292 @@
     </div>
   </section>
 
-  <section id="dashboardView" class="page" aria-labelledby="statsTitle" hidden>
-    <div class="dash-head">
-      <div>
-        <h1 id="statsTitle">Dashboard</h1>
-        <p class="muted" id="dashPlayer">Playing as a guest</p>
-      </div>
-      <button type="button" class="btn primary" id="dashPlay">Play now</button>
-    </div>
+  <section id="dashboardView" class="page dash" aria-label="Home" hidden>
     <p class="notice" id="dashMessage" role="status"></p>
 
-    <div id="dashOnline" hidden>
-      <section class="profile card" aria-label="Your rating and recent form">
-        <div>
-          <p class="muted">Rating</p>
-          <p class="rating" id="dashRating">1200</p>
-          <p class="muted" id="dashRank"></p>
-        </div>
-        <div>
-          <h2>Last 10 games</h2>
-          <ol class="form" id="dashForm" aria-label="Last 10 results, oldest first"></ol>
-          <p class="muted" id="dashStreak"></p>
-        </div>
-      </section>
+    <div class="dash-layout">
+      <div class="dash-top">
+        <nav class="jumps" aria-label="On this page">
+        <button type="button" class="jump" data-jump="rulesTitle">Rules</button>
+        <button type="button" class="jump" data-jump="waysTitle">Ways to play <b>5</b></button>
+        <button type="button" class="jump" data-jump="matchTitle" id="jumpMatch" hidden>Latest matches <b id="jumpMatches"></b></button>
+        <button type="button" class="jump" data-jump="topTitle" id="jumpTop" hidden>Top players <b id="jumpPlayers"></b></button>
+        <button type="button" class="jump" data-jump="ratingCard" id="jumpRate" hidden>Rating <b id="jumpRating"></b></button>
+        </nav>
 
-      <dl class="stats">
-        <div><dt>Online games</dt><dd id="kpiPlayed">0</dd></div>
-        <div><dt>Won</dt><dd id="kpiWon">0</dd></div>
-        <div><dt>Lost</dt><dd id="kpiLost">0</dd></div>
-        <div><dt>Drawn</dt><dd id="kpiDrawn">0</dd></div>
-        <div><dt>Win rate</dt><dd id="kpiRate">0%</dd></div>
-        <div><dt>Best win streak</dt><dd id="kpiStreak">0</dd></div>
-      </dl>
+        <section aria-labelledby="rulesTitle">
+          <div class="section-head">
+            <h2 id="rulesTitle">Rules at a glance</h2>
+            <button type="button" class="link" id="slideToggle">Pause</button>
+          </div>
+          <div class="slider" id="ruleSlider">
+          <div class="rule-cards" id="ruleTrack">
+          <article class="rule-card">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.200 8-8 9-4.800-1-8-4.500-8-9V6z"/></svg>Capturing</h3>
+            <ul>
+              <li>Capturing is compulsory</li>
+              <li>Take as many pieces as you can</li>
+              <li>Men capture forward and backward</li>
+            </ul>
+            <button type="button" class="link" data-play="screen">Try it on the board</button>
+          </article>
+          <article class="rule-card">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-7 4 7 4-4-2 10H6zM6 21h12"/></svg>Kings</h3>
+            <ul>
+              <li>End a move on the far row to be crowned</li>
+              <li>A King moves any distance diagonally</li>
+              <li>A King captures from a distance too</li>
+            </ul>
+            <button type="button" class="link" data-play="screen">Try it on the board</button>
+          </article>
+          <article class="rule-card">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8"/></svg>Winning</h3>
+            <ul>
+              <li>Take every opposing piece</li>
+              <li>Or leave your opponent no move</li>
+              <li>Online, running out of time loses</li>
+            </ul>
+            <button type="button" class="link" data-play="screen">Try it on the board</button>
+          </article>
+          <article class="rule-card">
+            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12M12 21a9 9 0 1 0 0-18"/></svg>Draws</h3>
+            <ul>
+              <li>The same position three times</li>
+              <li>25 moves each with only Kings moving</li>
+              <li>Online, both players can agree</li>
+            </ul>
+            <button type="button" class="link" data-play="screen">Try it on the board</button>
+          </article>
+          </div>
+          </div>
+        </section>
 
-      <div class="dash-grid">
-        <section class="card wide" id="ratingCard">
-          <h2>Rating over time</h2>
-          <div class="chart" id="ratingChart"></div>
-          <details id="ratingDetails"><summary>Show as a table</summary><div class="scroll"><table class="data" id="ratingTable"></table></div></details>
+        <section class="ways-box" aria-labelledby="waysTitle">
+          <div class="section-head"><h2 id="waysTitle">Ways to play</h2></div>
+          <div class="ways">
+          <button type="button" class="way" data-play="quick">
+            <img src="art/quick.svg" alt="" width="320" height="400">
+            <span class="pill">Online</span>
+            <span class="way-text"><b>Quick match</b><small>Meet any player</small><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+          <button type="button" class="way" data-play="friend">
+            <img src="art/friend.svg" alt="" width="320" height="400">
+            <span class="pill">Online</span>
+            <span class="way-text"><b>Play a friend</b><small>Invite with a code</small><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+          <button type="button" class="way" data-play="code">
+            <img src="art/code.svg" alt="" width="320" height="400">
+            <span class="pill">Online</span>
+            <span class="way-text"><b>Join a game</b><small>Use a friend's code</small><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+          <button type="button" class="way" data-play="computer">
+            <img src="art/computer.svg" alt="" width="320" height="400">
+            <span class="pill">No account</span>
+            <span class="way-text"><b>Play the computer</b><small>Three levels</small><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+          <button type="button" class="way" data-play="screen">
+            <img src="art/screen.svg" alt="" width="320" height="400">
+            <span class="pill">No account</span>
+            <span class="way-text"><b>Same screen</b><small>Two players, one device</small><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </button>
+          </div>
         </section>
-        <section class="card" id="resultsCard">
-          <h2>Results</h2>
-          <div id="resultBars"></div>
-          <ul class="legend" aria-hidden="true"><li class="won">Won</li><li class="draw">Drawn</li><li class="lost">Lost</li></ul>
-          <h3>How your games ended</h3>
-          <ul class="list" id="endings"></ul>
+
+        <section id="matchSection" aria-labelledby="matchTitle" hidden>
+          <div class="section-head"><h2 id="matchTitle">Latest matches</h2></div>
+          <ul class="strip match-strip" id="matchStrip"></ul>
         </section>
-        <section class="card wide" id="gamesCard">
-          <h2>Recent games</h2>
-          <table class="data" id="dashGames"></table>
+
+        <div class="notice-line">
+          <p><b>Online games are free.</b> Each turn has a time limit, and either player can offer a draw.</p>
+          <button type="button" class="link" id="bannerRules">Read the rules</button>
+        </div>
+
+        <div class="ticker">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8"/></svg>
+          <p id="tickerText">Two players can share this screen without an account.</p>
+          <button type="button" class="btn primary" id="tickerPlay">Play</button>
+        </div>
+
+        <section aria-labelledby="recentTitle">
+          <h2 class="sr-only" id="recentTitle">My games</h2>
+          <div class="switch" role="group" aria-label="Which games to show">
+            <button type="button" id="tabOnline" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Online games</button>
+            <button type="button" id="tabDevice" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></svg>On this device</button>
+          </div>
+
+          <div id="onlinePanel" hidden>
+            <p class="muted empty-panel" id="onlineGuest">Sign in to see your online games here.</p>
+            <div id="dashOnline" hidden>
+              <div class="filters">
+                <div class="filter-row" role="group" aria-label="Show results">
+                  <button type="button" data-result="" aria-pressed="true">All</button>
+                  <button type="button" data-result="won" aria-pressed="false">Won</button>
+                  <button type="button" data-result="lost" aria-pressed="false">Lost</button>
+                  <button type="button" data-result="draw" aria-pressed="false">Drawn</button>
+                </div>
+                <label class="color-filter"><span class="sr-only">Colour you played</span>
+                  <select id="colorFilter"><option value="">Both colours</option><option value="white">As White</option><option value="black">As Black</option></select>
+                </label>
+              </div>
+              <div class="list-head"><span id="gameCount"></span><span class="cols" aria-hidden="true"><span>Result</span><span>+/−</span><span>Rating</span></span></div>
+              <ul class="rows" id="dashGames"></ul>
+              <button type="button" class="link" id="moreGames" aria-expanded="false">See all</button>
+            </div>
+          </div>
+
+          <div class="device" id="devicePanel">
+          <p class="muted"><span id="devicePlayer">Guest on this device</span>. Two players on one screen, counted for White.</p>
+          <dl class="stats">
+            <div class="k-games"><dt>Games played</dt><dd id="statGames">0</dd></div>
+            <div class="k-won"><dt>Wins</dt><dd id="statWins">0</dd></div>
+            <div class="k-lost"><dt>Losses</dt><dd id="statLosses">0</dd></div>
+            <div class="k-rate"><dt>Win rate</dt><dd id="statRate">0%</dd></div>
+          </dl>
+          <div class="card"><h3>Recent games</h3><div id="recentActivity" class="list"><p class="muted">No completed games yet.</p></div></div>
+          </div>
         </section>
-        <section class="card">
-          <h2>Leaderboard</h2>
-          <table class="data" id="leaders"></table>
-          <p class="muted" id="leadersEmpty">No finished online games yet.</p>
+
+        <div id="dashStats" hidden>
+          <div class="section-head"><h2>Your statistics</h2></div>
+          <dl class="stats six">
+          <div class="k-games"><dt>Online games</dt><dd id="kpiPlayed">0</dd></div>
+          <div class="k-won"><dt>Won</dt><dd id="kpiWon">0</dd></div>
+          <div class="k-lost"><dt>Lost</dt><dd id="kpiLost">0</dd></div>
+          <div class="k-drawn"><dt>Drawn</dt><dd id="kpiDrawn">0</dd></div>
+          <div class="k-rate"><dt>Win rate</dt><dd id="kpiRate">0%</dd></div>
+          <div class="k-streak"><dt>Best win streak</dt><dd id="kpiStreak">0</dd></div>
+          </dl>
+          <div class="charts">
+            <section class="card" id="ratingCard">
+              <h2>Rating over time</h2>
+              <div class="chart" id="ratingChart"></div>
+              <details id="ratingDetails"><summary>Show as a table</summary><div class="scroll"><table class="data" id="ratingTable"></table></div></details>
+            </section>
+            <section class="card" id="resultsCard">
+              <h2>Results</h2>
+              <div id="resultBars"></div>
+              <ul class="legend" aria-hidden="true"><li class="won">Won</li><li class="draw">Drawn</li><li class="lost">Lost</li></ul>
+              <h3>How your games ended</h3>
+              <ul class="list" id="endings"></ul>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-side">
+        <section class="card" aria-labelledby="nowTitle">
+          <h2 id="nowTitle">Your game</h2>
+          <p class="muted now-text" id="nowText">No game in progress.</p>
+          <button type="button" class="btn primary" id="dashPlay"><span id="dashPlayLabel">Play now</span></button>
         </section>
-        <section class="card">
-          <h2>Test wallet</h2>
-          <p class="balance"><span class="muted">No real money</span><b><span id="dashBalance">0</span> RWF</b></p>
-          <button type="button" class="btn quiet" data-view="account">Manage wallet</button>
-        </section>
+
+        <div id="dashSide" hidden>
+          <section class="card" aria-labelledby="topTitle">
+            <div class="section-head search-head">
+              <h2 id="topTitle">Top players</h2>
+              <label class="mini-search"><span class="sr-only">Search players by name</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><input type="search" id="topSearch" placeholder="Search" maxlength="80" autocomplete="off" enterkeyhint="search"></label>
+            </div>
+            <ul class="players" id="leaders"></ul>
+            <p class="muted" id="leadersEmpty" role="status">No finished online games yet.</p>
+            <button type="button" class="link" id="moreLeaders" aria-expanded="false">See all</button>
+          </section>
+          <section class="card profile" aria-labelledby="profileName">
+            <img src="art/player.svg" alt="" width="640" height="260">
+            <div>
+              <h2 id="profileName">Your record</h2>
+              <p class="muted" id="dashStreak"></p>
+            </div>
+            <ol class="form" id="dashForm" aria-label="Last 10 results, oldest first"></ol>
+            <dl class="facts">
+              <div><dt>Rating</dt><dd id="dashRating">1200</dd></div>
+              <div><dt id="dashRanked">Unranked</dt><dd id="dashRank">–</dd></div>
+              <div><dt>Best</dt><dd id="dashPeak">1200</dd></div>
+            </dl>
+            <button type="button" class="btn primary" data-play="friend">Challenge a friend</button>
+          </section>
+        </div>
+
+        <div class="card hero invite" id="dashGuest">
+          <h2>Get a rating</h2>
+          <p class="muted">Sign in to play people online. You then get a rating, a rank and a record of every game.</p>
+          <button type="button" class="btn" id="inviteJoin">Join now</button>
+        </div>
+
       </div>
     </div>
-
-    <div class="card invite" id="dashGuest">
-      <h2>Get a rating</h2>
-      <p class="muted">Sign in to play people online. Your dashboard then shows your rating, rank, recent form and every game.</p>
-      <button type="button" class="btn" data-view="account">Sign in or create an account</button>
-    </div>
-
-    <section class="device" aria-labelledby="deviceTitle">
-      <h2 id="deviceTitle">On this device</h2>
-      <p class="muted"><span id="devicePlayer">Guest on this device</span>. Two players on one screen, counted for White.</p>
-      <dl class="stats">
-        <div><dt>Games played</dt><dd id="statGames">0</dd></div>
-        <div><dt>Wins</dt><dd id="statWins">0</dd></div>
-        <div><dt>Losses</dt><dd id="statLosses">0</dd></div>
-        <div><dt>Win rate</dt><dd id="statRate">0%</dd></div>
-      </dl>
-      <div class="card"><h3>Recent games</h3><div id="recentActivity" class="list"><p class="muted">No completed games yet.</p></div></div>
-    </section>
   </section>
 
-  <section id="accountView" class="page" aria-labelledby="accountTitle" hidden>
-    <div class="page-head">
-      <h1 id="accountTitle">Account</h1>
-      <p class="muted">Test money only. No real money moves.</p>
+  <section id="playersView" class="page list-page" aria-label="Search players" hidden>
+    <div class="empty-panel" data-guest>
+      <p>Sign in to search players.</p>
+      <button type="button" class="btn primary" data-view="account">Sign in</button>
     </div>
+    <div class="stack" data-member hidden>
+      <label>Player name<input type="search" id="playerQuery" maxlength="80" autocomplete="off" enterkeyhint="search"></label>
+      <p class="muted" id="playersNote" role="status">Type part of a name.</p>
+      <ul class="players card" id="playerResults" hidden></ul>
+    </div>
+  </section>
+
+  <section id="gamesView" class="page list-page" aria-label="My games" hidden>
+    <div class="empty-panel" data-guest>
+      <p>Sign in to see your games.</p>
+      <button type="button" class="btn primary" data-view="account">Sign in</button>
+    </div>
+    <div data-member hidden>
+      <div class="filters">
+        <div class="filter-row" role="group" aria-label="Show results">
+          <button type="button" data-games-result="" aria-pressed="true">All</button>
+          <button type="button" data-games-result="won" aria-pressed="false">Won</button>
+          <button type="button" data-games-result="lost" aria-pressed="false">Lost</button>
+          <button type="button" data-games-result="draw" aria-pressed="false">Drawn</button>
+        </div>
+        <label class="color-filter"><span class="sr-only">Colour you played</span>
+          <select id="gamesColor"><option value="">Both colours</option><option value="white">As White</option><option value="black">As Black</option></select>
+        </label>
+      </div>
+      <div class="list-head"><span id="gamesNote" role="status"></span><span class="cols" aria-hidden="true"><span>Result</span><span>+/−</span><span>Rating</span></span></div>
+      <ul class="rows" id="gamesList"></ul>
+    </div>
+  </section>
+
+  <section id="leadersView" class="page list-page" aria-label="Top players" hidden>
+    <div class="empty-panel" data-guest>
+      <p>Sign in to see the top players.</p>
+      <button type="button" class="btn primary" data-view="account">Sign in</button>
+    </div>
+    <div class="card" data-member hidden>
+      <div class="section-head search-head">
+        <h2>Top players</h2>
+        <label class="mini-search"><span class="sr-only">Search players by name</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><input type="search" id="leadersSearch" placeholder="Search" maxlength="80" autocomplete="off" enterkeyhint="search"></label>
+      </div>
+      <p class="muted" id="leadersNote" role="status"></p>
+      <ul class="players" id="leadersList" hidden></ul>
+    </div>
+  </section>
+
+  <section id="ratingView" class="page list-page" aria-label="Rating" hidden>
+    <div class="empty-panel" data-guest>
+      <p>Sign in to get a rating.</p>
+      <button type="button" class="btn primary" data-view="account">Sign in</button>
+    </div>
+    <div class="stack" data-member hidden>
+      <p class="muted" id="ratingNote" role="status"></p>
+      <dl class="facts card">
+        <div><dt>Rating</dt><dd id="myRating">–</dd></div>
+        <div><dt id="myRanked">Unranked</dt><dd id="myRank">–</dd></div>
+        <div><dt>Best</dt><dd id="myPeak">–</dd></div>
+      </dl>
+      <section class="card" aria-labelledby="ratingPageTitle">
+        <h2 id="ratingPageTitle">Rating over time</h2>
+        <div class="chart" id="ratingPageChart"></div>
+        <details id="ratingPageDetails" hidden><summary>Show as a table</summary><div class="scroll"><table class="data" id="ratingPageTable"></table></div></details>
+      </section>
+    </div>
+  </section>
+
+  <section id="accountView" class="page" aria-label="Profile" hidden>
     <div class="cards">
       <section class="card" id="serverWallet">
         <div id="serverAuth">
@@ -196,23 +470,27 @@
             <p id="serverStatus"></p>
             <button type="button" class="btn quiet" id="serverLogout">Sign out</button>
           </div>
+          <p class="muted" id="profileInfo"></p>
           <p class="balance"><span class="muted">Test balance</span><b><span id="serverBalance">0</span> RWF</b></p>
           <div class="fields">
             <label>Amount (RWF)<input id="serverAmount" type="number" inputmode="numeric" min="1" max="1000000" value="1000"></label>
-            <label>Network<select id="serverProvider"><option value="MTN">MTN</option><option value="AIRTEL">Airtel</option></select></label>
+            <label>Payment method<select id="serverProvider"></select></label>
           </div>
-          <label>Mobile money number<input id="serverPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="07XXXXXXXX"></label>
+          <p class="muted" id="providerNote" hidden></p>
+          <label id="phoneField">Mobile money number<input id="serverPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="07XXXXXXXX"></label>
           <button type="button" class="btn primary" id="serverIrembo">Pay with IremboPay (test)</button>
           <div class="pair">
             <button type="button" class="btn" id="serverDeposit">Simulate deposit</button>
             <button type="button" class="btn" id="serverWithdraw">Simulate withdrawal</button>
           </div>
           <button type="button" class="btn quiet" id="serverRefresh">Refresh balance</button>
+          <h2>Recent activity</h2>
           <ul id="serverHistory" class="list"></ul>
         </div>
         <p id="serverMessage" class="notice" role="status"></p>
       </section>
 
+      <div class="column">
       <section class="card" id="account">
         <h2>Guest name on this device</h2>
         <p class="muted" id="accountStatus"></p>
@@ -228,7 +506,7 @@
         <p class="muted">A demonstration only. Real deposits and payouts need a verified payment provider and regulatory approval.</p>
         <div class="stack">
           <label>Entry fee per player (RWF)<input id="entryFee" type="number" inputmode="numeric" min="0" step="100" value="10000"></label>
-          <label>Payment method<select id="paymentMethod"><option>MTN Mobile Money (planned)</option><option>Airtel Money (planned)</option><option>Bank transfer (planned)</option></select></label>
+          <label>Payment method<select id="paymentMethod"></select></label>
           <div id="prizePreview" class="preview"></div>
           <div class="pair">
             <button type="button" class="btn" id="payoutButton">Simulate winner payout</button>
@@ -238,15 +516,22 @@
           <div id="paymentHistory" class="list"></div>
         </div>
       </details>
+      </div>
     </div>
   </section>
 </main>
 
+<footer class="app-foot"><p>DAME © 2026</p><p>International draughts</p></footer>
+</div>
+
 <script src="rules.js"></script>
+<script src="providers.js"></script>
 <script src="app.js"></script>
 <script src="ui.js"></script>
 <script src="online.js"></script>
 <script src="dashboard.js"></script>
+<script src="pages.js"></script>
+<script src="nav.js"></script>
 <script src="account.js"></script>
 </body>
 </html>

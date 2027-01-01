@@ -273,6 +273,47 @@ test('the dashboard shows a player only their own record, and names without priv
   assert.doesNotMatch(JSON.stringify(mine), /@|[0-9a-f]{8}-[0-9a-f]{4}-/, 'no email addresses or ids');
 });
 
+test('each menu screen has its own API, showing only what the player may see', async () => {
+  for (const path of ['/api/games', '/api/leaderboard', '/api/rating', '/api/players?q=a', '/api/profile']) {
+    assert.equal((await call(null, path)).status, 401, path);
+  }
+  const [kalisa, mutoni] = [await register('Kalisa'), await register('Mutoni')];
+  const first = await match(kalisa, mutoni);
+  await call((first.white === kalisa ? first.black : first.white).token, `/api/games/${first.id}/resign`, {});
+  const second = await match(kalisa, mutoni);
+  await draw(second.white, second.id, 'offer');
+  await draw(second.black, second.id, 'accept');
+  const get = async (path) => (await call(kalisa.token, path)).body;
+
+  const { games } = await get('/api/games');
+  assert.deepEqual(games.map((g) => [g.id, g.opponent, g.result]), [[second.id, 'Mutoni', 'draw'], [first.id, 'Mutoni', 'won']], 'newest first');
+  assert.deepEqual(games.map((g) => g.color), [second, first].map((m) => (m.white === kalisa ? 'white' : 'black')));
+  assert.equal(games[1].rating, 1200 + games[1].change);
+
+  const rating = await get('/api/rating');
+  assert.deepEqual(rating.games.map((g) => g.result), ['won', 'draw'], 'oldest first, for the chart');
+  assert.equal(rating.player.rating, games[0].rating);
+  assert.ok(rating.player.peak >= rating.player.rating && rating.player.rank >= 1);
+
+  const top = await get('/api/leaderboard');
+  assert.equal(top.leaders.filter((p) => p.you).length, 1);
+  assert.equal(top.leaders.find((p) => p.you).rank, rating.player.rank, 'every screen agrees');
+
+  const found = (await get('/api/players?q=UTON')).players;
+  assert.deepEqual(found.map((p) => [p.name, p.played, p.you]), [['Mutoni', 2, false]]);
+  for (const q of ['', '%25', '_', 'nobody-by-this-name']) {
+    assert.deepEqual((await get('/api/players?q=' + q)).players, [], `"${q}" finds nobody`);
+  }
+  await register('Umutoni');
+  const newcomer = (await get('/api/players?q=Umu')).players[0];
+  assert.deepEqual([newcomer.rating, newcomer.played, newcomer.rank], [1200, 0, null]);
+
+  assert.doesNotMatch(JSON.stringify([games, rating, top, found]), /@/, "nobody else's email");
+  const me = await get('/api/profile');
+  assert.deepEqual([me.name, me.email], ['Kalisa', 'kalisa@example.test']);
+  assert.ok(Date.parse(me.memberSince));
+});
+
 test('asking about a board the player already has returns only a few bytes', async () => {
   const [a, b] = players;
   const { id, white, black } = await match(a, b);

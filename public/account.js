@@ -40,7 +40,6 @@
     $('serverAuth').hidden = !!token;
     $('serverPayments').hidden = !token;
     $('serverStatus').textContent = token ? `Signed in as ${user.name}` : '';
-    $('whoChip').textContent = token ? user.name : 'Sign in';
   }
 
   function setSession(next) {
@@ -52,14 +51,33 @@
     window.dispatchEvent(new CustomEvent('dame:session', { detail: next }));
   }
 
+  // Each state has a word as well as a colour.
+  const STATES = { succeeded: ['Succeeded', 'won'], pending: ['Pending', 'draw'], failed: ['Failed', 'lost'] };
+  const rwf = (amount) => Number(amount).toLocaleString('en-US');
+
+  function element(tag, props, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+
+  function historyRow(t) {
+    const deposit = t.direction === 'deposit';
+    const when = new Date(t.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const [word, style] = STATES[t.status];
+    return element('li', {},
+      element('div', {}, element('b', { textContent: deposit ? 'Deposit' : 'Withdrawal' }),
+        element('small', { textContent: `${DameProviders.find((p) => p.id === t.provider)?.name ?? t.provider}, ${when}` })),
+      element('div', { className: 'end' }, element('b', { textContent: `${deposit ? '+' : '−'}${rwf(t.amount)} RWF` }),
+        element('span', { className: 'tag ' + style, textContent: word })));
+  }
+
   async function refresh() {
     const wallet = await api('/api/wallet');
-    $('serverBalance').textContent = wallet.balance;
-    $('serverHistory').replaceChildren(...wallet.transactions.map((t) => {
-      const item = document.createElement('li');
-      item.textContent = `${t.direction} ${t.amount} RWF, ${t.provider}, ${t.status}`;
-      return item;
-    }));
+    $('serverBalance').textContent = rwf(wallet.balance);
+    window.dispatchEvent(new CustomEvent('dame:balance', { detail: wallet.balance }));
+    $('serverHistory').replaceChildren(...(wallet.transactions.length ? wallet.transactions.map(historyRow)
+      : [element('li', { className: 'muted', textContent: 'No payments yet.' })]));
   }
 
   // Disables a button while its request is running, which matters on slow connections.
@@ -107,6 +125,9 @@
     note('Signed out.');
   });
 
+  // The side menu's sign-out goes through the account screen, where any problem is shown.
+  $('sideLogout').onclick = () => { showView('account'); $('serverLogout').click(); };
+
   $('serverRefresh').onclick = () => busy($('serverRefresh'), async () => {
     const wallet = await api('/api/wallet');
     for (const t of wallet.transactions.filter((x) => x.gateway === 'irembopay' && x.status === 'pending').slice(0, 5)) await api('/api/payments/irembopay/' + t.id);
@@ -149,6 +170,25 @@
       note('Simulation recorded. No real money moved.');
     });
   }
+  // Every way to pay, grouped. Only mobile money can be tried against the IremboPay stand-in.
+  // The prize calculator offers the same list, and notes the name.
+  for (const [list, value] of [['serverProvider', 'id'], ['paymentMethod', 'name']]) {
+    for (const group of new Set(DameProviders.map((p) => p.group))) {
+      $(list).append(element('optgroup', { label: group },
+        ...DameProviders.filter((p) => p.group === group).map((p) => element('option', { value: p[value], textContent: p.name }))));
+    }
+  }
+  function chooseProvider() {
+    const chosen = DameProviders.find((p) => p.id === $('serverProvider').value);
+    $('phoneField').hidden = $('serverIrembo').hidden = !chosen.mobile;
+    $('providerNote').hidden = !!chosen.mobile;
+    $('providerNote').textContent = chosen.mobile ? ''
+      : chosen.group === 'Banks' ? `With IremboPay this is paid at ${chosen.where}. Not connected yet, so use a simulation below.`
+      : 'Card payments open on IremboPay’s own secure page, which is not connected yet. Use a simulation below. DAME never asks for a card number.';
+  }
+  $('serverProvider').addEventListener('change', chooseProvider);
+  chooseProvider();
+
   $('serverDeposit').onclick = () => pay('deposit', $('serverDeposit'));
   $('serverWithdraw').onclick = () => pay('withdrawal', $('serverWithdraw'));
 
@@ -166,4 +206,8 @@
   } else {
     show();
   }
+
+  // Every script is listening by now: do what the visitor's address asks for.
+  history.replaceState({ dame: true }, '');
+  showView(location.hash.slice(1), { run: true });
 })();

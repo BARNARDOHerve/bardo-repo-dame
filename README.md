@@ -35,11 +35,38 @@ The rules are in `public/rules.js`; `test/rules.test.js` checks them, including 
 ## Dashboard
 Signed-in players see their rating, rank, last 10 results, a rating chart, results by colour, how games ended, recent games, a leaderboard and the test wallet. Everything is worked out from finished online games (`stats.js`): ratings are Elo, starting at 1200, and one game moves them by at most 32. Every request reads all finished games, which is fine for a sandbox and should be cached before it has many players. Nothing stops two accounts from trading wins to inflate a rating. Guests see only the games played on their own device.
 
+## Menu addresses and their APIs
+Each entry in the side menu has its own address. Opening one calls:
+
+| Menu entry | Address | API |
+|---|---|---|
+| Home | `#home` | `GET /api/dashboard` |
+| Play | `#play` | `GET /api/games/current` |
+| Search players | `#players` | `GET /api/players?q=` |
+| How to play | `#how-to-play` | none: the rules are part of the page |
+| Quick match | `#quick-match` | `POST /api/games` with `kind: quick` |
+| Play a friend | `#play-friend` | `POST /api/games` with `kind: invite` |
+| Join a game | `#join-game` | `POST /api/games/join`, once a code is typed |
+| Play the computer | `#computer` | none: the game and the computer run in the browser |
+| Same screen | `#same-screen` | none: the game runs in the browser |
+| My games | `#my-games` | `GET /api/games` |
+| Top players | `#top-players` | `GET /api/leaderboard` |
+| Rating | `#rating` | `GET /api/rating` |
+| Profile | `#profile` | `GET /api/profile`, and `GET /api/wallet` for the test wallet |
+
+Going Back to an address only shows the screen; it never starts another game.
+
+## Playing the computer
+You play White; the computer plays Black at Easy, Medium or Hard. It runs in the browser (`public/ai.js`, in a worker), works without an account and does not change your rating. The game is saved on the device, apart from the two-player game.
+
+## Payment methods
+The dropdown lists mobile money (MTN, Airtel), banks (I&M, Bank of Kigali, Ecobank, BPR, Equity, GT Bank) and cards (Mastercard, Visa, American Express), from `public/providers.js`. All of them work with the simulated deposit and withdrawal. Only mobile money can be tried with the IremboPay stand-in; DAME never asks for a card or bank account number.
+
 ## Mobile data
 Not reachable over mobile data yet: the app has no public https address. It is ready for one: if a network or tunnel holds back the live stream, the page polls, and an unchanged board answers in under 100 bytes.
 
 ## Online play
-Sign in on the **Account** screen, open **Play**, then choose **Quick match** or **Play a friend** (one player creates a 6-character code and sends the code or invite link, the other joins). To try it alone, use two browser tabs with two accounts.
+Sign in on the **Profile** screen, open **Play**, then choose **Quick match** or **Play a friend** (one player creates a 6-character code and sends the code or invite link, the other joins). To try it alone, use two browser tabs with two accounts.
 
 - The server keeps each board and checks every move. The rules live in `public/rules.js`, shared with local play.
 - Each turn has 60 seconds (`DAME_TURN_SECONDS`); running out loses the game. A player who leaves loses the same way.
@@ -48,8 +75,12 @@ Sign in on the **Account** screen, open **Play**, then choose **Quick match** or
 - Live updates assume one server process.
 - Not built: rematch, tournaments, engine-assistance detection.
 
+## Banner pictures
+
+The pictures in `public/art/culture/` show Rwandan culture and change with the screen. They were supplied by the project owner, who has the artists' permission to use them; some are signed Banza. They are not covered by any licence on the code.
+
 ## Screens
-One page serves phones, tablets, laptops and monitors: the board is sized to the screen, navigation moves to the bottom on upright phones, and a sideways phone puts the controls beside the board. No fonts or scripts are loaded from other sites.
+One page serves phones, tablets, laptops and monitors. A dark side menu holds the navigation, with the balance and account at its foot; on upright phones it slides in from the banner's menu button. Each screen has a banner with its name and the player, only the middle scrolls, and the footer stays put (sideways phones hide it to give the board room). The board is sized to the screen. No fonts or scripts are loaded from other sites.
 
 ## Playing from other devices
 - **Same Wi-Fi:** set `HOST=0.0.0.0` in `.env`, restart, and open the "On the same network" address the server prints. If Windows asks about Node.js, allow it on private networks. This is plain HTTP, so use a network you trust.

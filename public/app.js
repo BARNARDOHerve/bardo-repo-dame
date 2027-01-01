@@ -1,4 +1,4 @@
-// The board, the two-players-on-one-device game, and this device's stats.
+// The board, the games played on this device (two players, or against the computer) and its stats.
 // online.js takes the board over while an online match is on screen.
 let state, selected = null, flipped = false, resultSaved = false, moved = false;
 let squares = null, shown = null, lastMove = null;
@@ -13,27 +13,74 @@ const byId = (id) => document.getElementById(id);
 const onlineActive = () => !!globalThis.dameOnline?.active();
 const setMessage = (text) => { byId('msg').textContent = text; };
 
-const SAVE_KEY = 'dameLocalGame';
+// Who the player on this device is up against: a friend beside them, or the computer
+// (which plays Black). Each kind of game is saved on its own, so switching loses neither.
+const SAVE_KEYS = { screen: 'dameLocalGame', computer: 'dameComputerGame' };
+const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage blocked */ } };
+let opponent = stored('dameOpponent') === 'computer' ? 'computer' : 'screen';
+let level = Object.hasOwn(LEVEL_NAMES, stored('dameLevel') ?? '') ? stored('dameLevel') : 'medium';
+let worker = null, thinking = false, ticket = 0;
+
+const computerToMove = () => opponent === 'computer' && !state.result && state.turn === 'black';
+
+// Forgets any move the computer is still working on.
+function stopComputer() {
+  ticket++;
+  thinking = false;
+}
+
+function maybeThink() {
+  if (thinking || onlineActive() || !computerToMove()) return;
+  thinking = true;
+  const id = ++ticket;
+  setMessage('The computer is thinking…');
+  try {
+    if (!worker) {
+      worker = new Worker('ai.js');
+      worker.onmessage = ({ data }) => playComputer(data.id, data.moves);
+      worker.onerror = () => { stopComputer(); worker = null; setMessage('The computer could not start. Reload the page and try again.'); };
+    }
+    worker.postMessage({ id, state, level });
+  } catch {
+    setMessage('This browser cannot run the computer player.');
+  }
+}
+
+// Plays the computer's turn a jump at a time, slowly enough to follow.
+function playComputer(id, moves) {
+  if (id !== ticket || !moves) return;
+  const [move, ...rest] = moves;
+  setTimeout(() => {
+    if (id !== ticket) return;
+    if (onlineActive()) return stopComputer(); // an online game has the board now
+    if (!rest.length) thinking = false;
+    applyMove(move.from, { r: move.r, c: move.c });
+    if (rest.length) playComputer(id, rest);
+  }, 450);
+}
 
 function saveGame() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state, flipped })); } catch { /* storage blocked: the game lasts until the page closes */ }
+  store(SAVE_KEYS[opponent], JSON.stringify({ state, flipped }));
 }
 
 function forgetSavedGame() {
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing was saved */ }
+  try { localStorage.removeItem(SAVE_KEYS[opponent]); } catch { /* nothing was saved */ }
 }
 
 // A reload, or a phone dropping a background tab, must not lose the game on this device.
 function restoreGame() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    const saved = JSON.parse(stored(SAVE_KEYS[opponent]));
     if (saved.state.board.length === SIZE && !saved.state.result && DameRules.legalMoves(saved.state).length) {
       ({ state, flipped } = saved);
       selected = state.chain;
       moved = true;
       resultSaved = false;
+      forgetMoves();
       render();
-      setMessage(state.chain ? 'Capture again!' : 'Your game is where you left it.');
+      if (!thinking) setMessage(state.chain ? 'Capture again!' : 'Your game is where you left it.');
       return;
     }
   } catch { /* nothing saved, or saved by an older version */ }
@@ -100,6 +147,8 @@ function drawBoard(board, chosen, moves, flip, info) {
     squares[to].firstElementChild?.animate?.([{ transform: `translate(${x}%, ${y}%)`, zIndex: 3 }, { transform: 'none', zIndex: 3 }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' });
   }
 
+  byId('turnCard').dataset.turn = info.turn || ''; // shows that colour's piece beside the heading
+
   for (const [where, color] of [['top', flip ? 'white' : 'black'], ['bottom', flip ? 'black' : 'white']]) {
     const left = now.filter((v) => v.startsWith(color)).length;
     byId(where + 'Disc').className = 'disc ' + color;
@@ -112,18 +161,49 @@ function drawBoard(board, chosen, moves, flip, info) {
 function render() {
   if (onlineActive()) return dameOnline.render();
   const all = state.result ? [] : DameRules.legalMoves(state);
+  const computer = opponent === 'computer';
   drawBoard(state.board, selected, selected ? DameRules.movesFrom(state, selected.r, selected.c) : [], flipped, {
-    names: { white: 'White', black: 'Black' },
+    names: computer ? { white: 'You', black: `Computer (${LEVEL_NAMES[level]})` } : { white: 'White', black: 'Black' },
     taken: state.taken,
     turn: state.result ? null : state.turn,
-    must: all[0]?.cap ? all.map((m) => m.from) : [],
+    must: all[0]?.cap && !computerToMove() ? all.map((m) => m.from) : [],
   });
   byId('topTime').textContent = byId('bottomTime').textContent = '';
-  byId('turn').textContent = state.result ? 'Game over' : (state.turn === 'white' ? 'White' : 'Black') + '\'s turn';
+  byId('turn').textContent = state.result ? 'Game over'
+    : computer ? (state.turn === 'white' ? 'Your turn' : 'Computer\'s turn')
+    : (state.turn === 'white' ? 'White' : 'Black') + '\'s turn';
+  showComputerBox();
+  maybeThink();
+}
+
+function showComputerBox() {
+  byId('computerBox').hidden = opponent !== 'computer';
+  for (const button of document.querySelectorAll('[data-level]')) button.setAttribute('aria-pressed', String(button.dataset.level === level));
+}
+
+function setLevel(next) {
+  level = next;
+  store('dameLevel', level);
+  render();
+}
+
+// Switches the device's board between two players and the computer.
+function setOpponent(next) {
+  if (onlineActive()) return false;
+  if (next !== opponent) {
+    stopComputer();
+    opponent = next;
+    store('dameOpponent', opponent);
+    selected = null;
+    forgetMoves();
+    restoreGame();
+  }
+  return true;
 }
 
 function resetGame() {
   if (onlineActive()) return;
+  stopComputer();
   state = DameRules.newGame();
   selected = null;
   resultSaved = false;
@@ -131,12 +211,12 @@ function resetGame() {
   forgetSavedGame();
   forgetMoves();
   render();
-  setMessage('Select a piece to move.');
+  setMessage(opponent === 'computer' ? 'You play White. Select a piece to move.' : 'Select a piece to move.');
 }
 
 function clickSq(r, c) {
   if (onlineActive()) return dameOnline.click(r, c);
-  if (state.result) return;
+  if (state.result || computerToMove()) return;
   if (selected && DameRules.movesFrom(state, selected.r, selected.c).some((m) => m.r === r && m.c === c)) return applyMove(selected, { r, c });
   const piece = state.board[r][c], chain = state.chain;
   if (piece && piece.color === state.turn && (!chain || (chain.r === r && chain.c === c))) {
@@ -157,9 +237,11 @@ function applyMove(from, to) {
   saveGame();
   if (state.result) {
     const { winner, reason } = state.result;
-    setMessage(winner === 'draw' ? drawReasons[reason] : (winner === 'white' ? 'White' : 'Black') + ' wins!');
+    setMessage(winner === 'draw' ? drawReasons[reason]
+      : opponent === 'computer' ? (winner === 'white' ? 'You win!' : 'The computer wins.')
+      : (winner === 'white' ? 'White' : 'Black') + ' wins!');
     if (!resultSaved) { saveResult(winner); resultSaved = true; }
-  } else {
+  } else if (!computerToMove()) {
     setMessage(state.chain ? 'Capture again!' : 'Select a piece to move.');
   }
   render();
@@ -186,7 +268,8 @@ function saveResult(winner) {
   stats.games++;
   if (result === 'Win') stats.wins++;
   else if (result === 'Loss') stats.losses++;
-  stats.history.unshift({ result, player: player ? player.name : 'Guest', date: new Date().toLocaleString() });
+  const name = (player ? player.name : 'Guest') + (opponent === 'computer' ? ` against the computer (${LEVEL_NAMES[level]})` : '');
+  stats.history.unshift({ result, player: name, date: new Date().toLocaleString() });
   stats.history = stats.history.slice(0, 5);
   localStorage.setItem('dameStats', JSON.stringify(stats));
   refreshDashboard();

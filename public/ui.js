@@ -1,26 +1,62 @@
 // Screens, navigation, keyboard support, the guest name and the prize calculator.
-const VIEWS = { play: 'playView', stats: 'dashboardView', account: 'accountView' };
+const VIEWS = { play: 'playView', stats: 'dashboardView', account: 'accountView', players: 'playersView', games: 'gamesView', leaders: 'leadersView', rating: 'ratingView' };
+// Every menu entry has its own address. view: the screen it shows.
+// title and text: what the banner above it says. more: the link in the banner's corner.
+// art: the picture beside the title, from art/culture.
+const ROUTES = {
+  home: { view: 'stats', title: 'Home', text: 'Your record, latest matches and ways to play.', more: ['Read the rules and how draws work', 'how-to-play'], art: 'dancers' },
+  play: { view: 'play', title: 'Play', text: 'Carry on your online game, or start one.', more: ['Read the rules and how draws work', 'how-to-play'], art: 'warrior' },
+  players: { view: 'players', title: 'Search players', text: 'Find a player by name and see their rating.', more: ['See the highest rated players', 'top-players'], art: 'inyambo' },
+  'how-to-play': { view: 'play', title: 'How to play', text: 'The rules of international draughts, beside the board.', more: ['Try the rules against the computer', 'computer'], art: 'story' },
+  'quick-match': { view: 'play', title: 'Quick match', text: 'Play online against the next player who is looking.', more: ['Read the rules and how draws work', 'how-to-play'], art: 'drummer' },
+  'play-friend': { view: 'play', title: 'Play a friend', text: 'Send your friend the code to start a game.', more: ['Got a code from a friend? Join here', 'join-game'], art: 'drummer' },
+  'join-game': { view: 'play', title: 'Join a game', text: 'Type the code your friend sent you.', more: ['No code? Start a game and send one', 'play-friend'], art: 'drummer' },
+  computer: { view: 'play', title: 'Play the computer', text: 'Practise on your own. You play White.', more: ['Read the rules and how draws work', 'how-to-play'], art: 'warrior' },
+  'same-screen': { view: 'play', title: 'Same screen', text: 'Two players take turns on this device.', more: ['Playing alone? Try the computer', 'computer'], art: 'warrior' },
+  'my-games': { view: 'games', title: 'My games', text: 'Your last 50 online games and how each changed your rating.', more: ['See how your rating has moved', 'rating'], art: 'inyambo' },
+  'top-players': { view: 'leaders', title: 'Top players', text: 'The highest ratings from finished online games.', more: ['Look up a player by name', 'players'], art: 'high-jump' },
+  rating: { view: 'rating', title: 'Rating', text: 'Where you stand and how your rating has moved.', more: ['Look back at your games', 'my-games'], art: 'high-jump' },
+  profile: { view: 'account', title: 'Profile', text: 'Your account and test wallet. No real money moves.', more: ['Check your rating and rank', 'rating'], art: 'inyambo' },
+};
+// Each picture's size, so its space is held while it loads.
+const ART = { dancers: [333, 360], story: [584, 360], warrior: [321, 360], drummer: [252, 360], 'high-jump': [447, 360], inyambo: [514, 360] };
+const ALIASES = { '': 'home', stats: 'home', account: 'profile' }; // older addresses keep working
+const routeFor = (name) => ALIASES[name] ?? name;
+const isRoute = (name) => Object.hasOwn(ROUTES, routeFor(name));
 
-function showView(view) {
-  const next = VIEWS[view] ? view : 'play';
-  for (const [name, id] of Object.entries(VIEWS)) byId(id).hidden = name !== next;
-  for (const tab of document.querySelectorAll('.tab')) {
-    if (tab.dataset.view === next) tab.setAttribute('aria-current', 'page');
-    else tab.removeAttribute('aria-current');
-  }
-  if (next === 'stats') refreshDashboard();
+// run: the visitor asked for this screen, so it does its job (start a match, make a code).
+// Coming Back to a screen only shows it.
+function showView(name, { run = false } = {}) {
+  const route = isRoute(name) ? routeFor(name) : 'home'; // the home page greets a new visitor
+  const { view, title, text, more, art } = ROUTES[route];
+  const [width, height] = ART[art];
+  Object.assign(byId('bannerArt'), { width, height, src: `art/culture/${art}.webp` });
+  document.body.dataset.view = view;
+  byId('bannerTitle').textContent = title;
+  byId('bannerText').textContent = text;
+  byId('bannerMoreText').textContent = more[0];
+  byId('bannerMore').dataset.to = more[1];
+  for (const [screen, id] of Object.entries(VIEWS)) byId(id).hidden = screen !== view;
+  const mark = (control, on) => (on ? control.setAttribute('aria-current', 'page') : control.removeAttribute('aria-current'));
+  for (const control of document.querySelectorAll('[data-route]')) mark(control, control.dataset.route === route);
+  if (view === 'stats') refreshDashboard();
   // Keeps the phone's Back button working between screens.
-  if ((location.hash.slice(1) || 'play') !== next) history.pushState(null, '', '#' + next);
-  window.scrollTo(0, 0);
-  window.dispatchEvent(new CustomEvent('dame:view', { detail: next }));
+  if (routeFor(location.hash.slice(1)) !== route) history.pushState({ dame: true }, '', '#' + route);
+  byId('main').scrollTop = 0;
+  window.dispatchEvent(new CustomEvent('dame:view', { detail: { view, route, run } }));
 }
 
 // online.js reads invite links (#join=CODE), so they are left in the address for it.
 const isInvite = () => location.hash.startsWith('#join=');
-window.addEventListener('popstate', () => { if (!isInvite()) showView(location.hash.slice(1)); });
-window.addEventListener('hashchange', () => { if (VIEWS[location.hash.slice(1)]) showView(location.hash.slice(1)); });
-for (const control of document.querySelectorAll('[data-view]')) control.addEventListener('click', () => showView(control.dataset.view));
-document.querySelector('.brand').addEventListener('click', (event) => { event.preventDefault(); showView('play'); });
+window.addEventListener('popstate', (event) => {
+  const name = location.hash.slice(1);
+  if (isInvite() || (name && !isRoute(name))) return; // e.g. the "Skip to content" link
+  if (!event.state) history.replaceState({ dame: true }, ''); // a typed address or a link, not Back
+  showView(name, { run: !event.state });
+});
+for (const control of document.querySelectorAll('[data-view]')) control.addEventListener('click', () => showView(control.dataset.view, { run: true }));
+for (const control of document.querySelectorAll('[data-route]')) control.addEventListener('click', () => showView(control.dataset.route, { run: true }));
+for (const brand of document.querySelectorAll('.brand')) brand.addEventListener('click', (event) => { event.preventDefault(); showView('home'); });
 
 // Arrow keys walk the board; Enter or Space picks a square.
 byId('board').addEventListener('keydown', (event) => {
@@ -53,6 +89,8 @@ newGameButton.addEventListener('click', () => {
   resetGame();
 });
 byId('flipButton').addEventListener('click', flipBoard);
+byId('bannerMore').addEventListener('click', () => showView(byId('bannerMore').dataset.to, { run: true }));
+for (const button of document.querySelectorAll('[data-level]')) button.addEventListener('click', () => setLevel(button.dataset.level));
 
 /* Guest name kept on this device */
 function getDemoPlayer() {

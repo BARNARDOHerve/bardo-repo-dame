@@ -10,6 +10,26 @@
     'five-moves': '5-move limit', agreed: 'Draw agreed',
   };
   let session = null, data = null, ticket = 0;
+  let allGames = false, allPlayers = false, found = null; // found: a search of all players
+  let result = '', color = '', panel = 'device', status = { status: null, myTurn: false };
+
+  /* The rule cards slide from right to left. A copy follows the last one, so it never runs out. */
+  const track = $('ruleTrack');
+  for (const card of [...track.children]) {
+    const copy = card.cloneNode(true);
+    copy.setAttribute('aria-hidden', 'true');
+    copy.classList.add('copy');
+    copy.querySelector('button').tabIndex = -1;
+    track.append(copy);
+  }
+  function slide(on) {
+    $('ruleSlider').toggleAttribute('data-sliding', on);
+    $('slideToggle').textContent = on ? 'Pause' : 'Play';
+    $('slideToggle').setAttribute('aria-label', on ? 'Pause the sliding rule cards' : 'Slide the rule cards');
+  }
+  $('slideToggle').addEventListener('click', () => slide(!$('ruleSlider').hasAttribute('data-sliding')));
+  // People who ask their device for less motion start with the cards still.
+  slide(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   function el(tag, props = {}, ...children) {
     const node = Object.assign(document.createElement(tag), props);
@@ -41,11 +61,9 @@
   }
 
   /* Rating over time: one line, so no legend. The table beside it carries every value. */
-  function drawRating() {
-    const box = $('ratingChart');
-    if (!data || $('dashboardView').hidden) return;
-    const games = data.games;
-    $('ratingDetails').hidden = games.length < 3;
+  function drawRating(games, box, details, grid) {
+    if (!box.clientWidth) return; // on a screen that is not showing
+    details.hidden = games.length < 3;
     if (games.length < 3) {
       box.replaceChildren(el('p', { className: 'muted', textContent: 'The chart appears after 3 online games.' }));
       return;
@@ -117,7 +135,7 @@
     rest();
     box.replaceChildren(svg, tip);
 
-    table($('ratingTable'), ['Date', 'Opponent', 'Rating'], [...games].reverse().map((g) => el('tr', {},
+    table(grid, ['Date', 'Opponent', 'Rating'], [...games].reverse().map((g) => el('tr', {},
       el('td', { textContent: day(g.at) }), el('td', { textContent: g.opponent }), el('td', { className: 'num', textContent: g.rating }))));
   }
 
@@ -136,12 +154,101 @@
       bar);
   }
 
+  const initial = (name) => Array.from(name.trim())[0].toUpperCase();
+
+  const side = (c) => (c === 'white' ? 'White' : 'Black');
+  const box = (label, value, kind = '') => el('span', { className: 'box ' + kind }, el('small', { textContent: label }), el('b', { textContent: value }));
+  function who(name) {
+    const avatar = el('span', { className: 'avatar', textContent: initial(name) });
+    avatar.setAttribute('aria-hidden', 'true');
+    return el('p', { className: 'who' }, avatar, el('b', { textContent: name }));
+  }
+
+  // One of the latest matches, as a card in the sideways strip.
+  function matchCard(g) {
+    return el('li', { className: 'match-card' },
+      el('p', { className: 'meta' }, el('span', { textContent: `${day(g.at)}, as ${side(g.color)}` }), el('span', { textContent: HOW[g.reason] })),
+      who(data.player.name), who(g.opponent),
+      el('div', { className: 'boxes' }, box('Result', RESULT[g.result].word, g.result), box('Change', signed(g.change)), box('Rating', g.rating)));
+  }
+
+  // One line of the full list.
+  function gameRow(g) {
+    const cell = (label, value, kind = '') => el('span', { className: 'cell ' + kind, textContent: value, title: label });
+    return el('li', {},
+      el('div', { className: 'names' }, el('small', { textContent: `${day(g.at)}, as ${side(g.color)}. ${HOW[g.reason]}` }),
+        el('b', { textContent: g.opponent })),
+      el('div', { className: 'cols' }, cell('Result', RESULT[g.result].word, g.result), cell('Rating change', signed(g.change)), cell('Rating after', g.rating)));
+  }
+
+  function playerRow(p) {
+    const avatar = el('span', { className: 'avatar', textContent: initial(p.name) });
+    avatar.setAttribute('aria-hidden', 'true');
+    return el('li', { className: p.you ? 'you' : '' }, el('span', { className: 'rank', textContent: p.rank }), avatar,
+      el('div', {}, el('b', { textContent: p.you ? `${p.name} (you)` : p.name }), el('small', { textContent: `${p.won} won of ${p.played}` })),
+      el('span', { className: 'score', textContent: p.rating, title: 'Rating' }));
+  }
+
+  // "See all" opens a short list up.
+  function list(target, toggle, found, limit, open, row, empty) {
+    const shown = open ? found : found.slice(0, limit);
+    $(target).replaceChildren(...shown.map(row), ...(!shown.length && empty ? [el('li', { className: 'muted empty', textContent: empty })] : []));
+    $(toggle).hidden = found.length <= limit;
+    $(toggle).textContent = open ? 'Show less' : 'See all';
+    $(toggle).setAttribute('aria-expanded', String(open));
+  }
+
+  function renderLists() {
+    if (!data) return;
+    const games = [...data.games].reverse().filter((g) => (!result || g.result === result) && (!color || g.color === color));
+    $('gameCount').textContent = games.length === 1 ? '1 game' : `${games.length} games`;
+    list('dashGames', 'moreGames', games, 6, allGames, gameRow,
+      data.games.length ? 'No game fits this filter.' : 'No online games yet. Start with a quick match.');
+    const players = found ?? data.leaders;
+    list('leaders', 'moreLeaders', players.map((p) => ({ ...p, rank: p.rank ?? '–' })), found ? players.length : 5, allPlayers, playerRow);
+    $('leaders').hidden = !players.length;
+    $('leadersEmpty').hidden = !!players.length;
+    $('leadersEmpty').textContent = found ? 'No player has that name.' : 'No finished online games yet.';
+  }
+
+  // What the search beside "Top players" found; null brings the top players back.
+  function showFound(players) {
+    found = players;
+    renderLists();
+  }
+
+  // The line that tells the last result, with a way to play again.
+  function ticker() {
+    const last = data?.games.at(-1);
+    $('tickerText').textContent = last
+      ? { won: `You beat ${last.opponent}.`, lost: `${last.opponent} beat you.`, draw: `You drew with ${last.opponent}.` }[last.result] + ` ${HOW[last.reason]}, ${day(last.at)}.`
+      : session ? 'Your first online result will show here.' : 'Two players can share this screen without an account.';
+    $('tickerPlay').textContent = last ? 'Play again' : 'Play';
+  }
+
+  // The card that says whether a game is waiting for you.
+  function nowCard() {
+    $('nowText').textContent = status.status === 'active' ? (status.myTurn ? 'It is your turn.' : 'Your opponent is thinking.')
+      : status.status === 'waiting' ? 'Waiting for an opponent to join.' : 'No game in progress.';
+    $('dashPlayLabel').textContent = inGame() ? 'Back to your game' : session ? 'Play a quick match' : 'Play now';
+  }
+
+  function showPanel(name) {
+    panel = name;
+    $('onlinePanel').hidden = name !== 'online';
+    $('devicePanel').hidden = name !== 'device';
+    $('tabOnline').setAttribute('aria-pressed', String(name === 'online'));
+    $('tabDevice').setAttribute('aria-pressed', String(name === 'device'));
+  }
+
   function render() {
-    const { player, totals, streak, games, leaders } = data;
+    const { player, totals, streak, games } = data;
     const played = totals.played;
-    $('dashPlayer').textContent = player.name;
+    $('profileName').textContent = player.name;
     $('dashRating').textContent = player.rating;
-    $('dashRank').textContent = player.rank ? `${ordinal(player.rank)} of ${player.ranked} players. Best rating ${player.peak}.` : 'Unranked until your first online game.';
+    $('dashRank').textContent = player.rank ? ordinal(player.rank) : '–';
+    $('dashRanked').textContent = player.rank ? `of ${player.ranked} players` : 'Unranked';
+    $('dashPeak').textContent = player.peak;
     $('dashStreak').textContent = !streak ? 'No online games yet. Play one to start your record.'
       : streak.length === 1 ? { won: 'You won your last game.', lost: 'You lost your last game.', draw: 'Your last game was a draw.' }[streak.result]
       : `${streak.length} ${{ won: 'wins', lost: 'losses', draw: 'draws' }[streak.result]} in a row.`;
@@ -150,32 +257,33 @@
     for (const [id, value] of [['kpiPlayed', played], ['kpiWon', totals.won], ['kpiLost', totals.lost], ['kpiDrawn', totals.drawn],
       ['kpiRate', percent(totals.won, played)], ['kpiStreak', data.bestWinStreak]]) $(id).textContent = value;
 
-    for (const card of ['ratingCard', 'resultsCard', 'gamesCard']) $(card).hidden = !played;
+    for (const card of ['ratingCard', 'resultsCard']) $(card).hidden = !played;
 
     $('resultBars').replaceChildren(resultBar('All games', totals), resultBar('As White', data.byColor.white), resultBar('As Black', data.byColor.black));
     $('endings').replaceChildren(...data.endings.map((e) => el('li', {}, el('span', { textContent: HOW[e.reason] }), el('b', { textContent: e.total }))));
 
-    table($('dashGames'), ['Opponent', 'Result', 'Rating'], games.slice(-10).reverse().map((g) => el('tr', {},
-      el('td', {}, el('b', { textContent: g.opponent }), el('small', { textContent: `${day(g.at)}, as ${g.color === 'white' ? 'White' : 'Black'}. ${HOW[g.reason]}` })),
-      el('td', {}, el('span', { className: 'tag ' + g.result, textContent: RESULT[g.result].word })),
-      el('td', { className: 'num', textContent: signed(g.change) }))));
+    renderLists();
+    ticker();
 
-    table($('leaders'), ['Rank', 'Player', 'Rating'], leaders.map((p) => el('tr', { className: p.you ? 'you' : '' },
-      el('td', { textContent: p.rank }),
-      el('td', {}, el('b', { textContent: p.you ? `${p.name} (you)` : p.name }), el('small', { textContent: `${p.won} won of ${p.played}` })),
-      el('td', { className: 'num', textContent: p.rating }))));
-    $('leadersEmpty').hidden = !!leaders.length;
-    $('leaders').hidden = !leaders.length;
-
-    $('dashBalance').textContent = Number(data.balance).toLocaleString('en-US');
+    const latest = games.slice(-6).reverse();
+    $('matchStrip').replaceChildren(...latest.map(matchCard));
+    $('matchSection').hidden = $('jumpMatch').hidden = !latest.length;
+    $('jumpTop').hidden = !data.leaders.length;
+    $('jumpRate').hidden = !played;
+    $('jumpMatches').textContent = latest.length;
+    $('jumpPlayers').textContent = data.leaders.length;
+    $('jumpRating').textContent = player.rating;
   }
 
+  const inGame = () => ['waiting', 'active'].includes(globalThis.dameOnline?.status());
+
   function layout() {
-    const inGame = ['waiting', 'active'].includes(globalThis.dameOnline?.status());
-    $('dashPlay').textContent = inGame ? 'Back to your game' : session ? 'Play a quick match' : 'Play now';
-    $('dashOnline').hidden = !data;
+    for (const id of ['dashOnline', 'dashSide', 'dashStats', 'dashWallet']) $(id).hidden = !data;
     $('dashGuest').hidden = !!session;
-    if (!session) $('dashPlayer').textContent = 'Playing as a guest';
+    $('onlineGuest').hidden = !!session;
+    if (!data) for (const id of ['matchSection', 'jumpMatch', 'jumpTop', 'jumpRate']) $(id).hidden = true;
+    nowCard();
+    ticker();
   }
 
   async function load() {
@@ -193,32 +301,92 @@
       $('dashMessage').textContent = '';
       layout();
       render();
-      drawRating();
+      window.dispatchEvent(new CustomEvent('dame:stats', { detail: data })); // for the side menu
+      chart();
     } catch {
       if (mine === ticket) $('dashMessage').textContent = 'Could not load your dashboard. Check your connection and open this screen again.';
     }
   }
 
-  $('dashPlay').addEventListener('click', () => {
-    const status = globalThis.dameOnline?.status();
-    showView('play');
-    if (session && !['waiting', 'active'].includes(status)) $('quickButton').click();
-  });
+  const chart = () => data && drawRating(data.games, $('ratingChart'), $('ratingDetails'), $('ratingTable'));
 
-  window.addEventListener('dame:view', (event) => { if (event.detail === 'stats') load(); });
+  // Each way of playing has its own address.
+  const ROUTE_OF = { quick: 'quick-match', friend: 'play-friend', code: 'join-game', screen: 'same-screen', computer: 'computer' };
+  // The games played on this device. An online game in progress keeps the board.
+  function local(against) {
+    globalThis.dameOnline?.close();
+    if (!setOpponent(against)) document.getElementById('lobbyMsg').textContent = 'Finish your online game first.';
+  }
+  const open = (route) => showView(route, { run: true });
+  for (const control of document.querySelectorAll('[data-play]')) control.addEventListener('click', () => open(ROUTE_OF[control.dataset.play]));
+  for (const id of ['dashPlay', 'tickerPlay']) {
+    $(id).addEventListener('click', () => open(inGame() ? 'play' : session ? 'quick-match' : 'same-screen'));
+  }
+  $('bannerRules').addEventListener('click', () => open('how-to-play'));
+  $('computerButton').addEventListener('click', () => open('computer'));
+
+  function readRules() {
+    const rules = document.querySelector('.rules');
+    rules.open = true;
+    rules.querySelector('summary').focus();
+    rules.scrollIntoView({ block: 'nearest' });
+  }
+
+  // What each Play address does when the visitor asks for it, and the API it calls.
+  const ACTIONS = {
+    play: () => globalThis.dameOnline?.sync(), // GET /api/games/current
+    'quick-match': () => globalThis.dameOnline?.start('quick'), // POST /api/games
+    'play-friend': () => globalThis.dameOnline?.start('invite'), // POST /api/games
+    'join-game': () => globalThis.dameOnline?.askCode(), // POST /api/games/join
+    'how-to-play': readRules, // part of the page, no server call
+  };
+
+  $('tabOnline').addEventListener('click', () => showPanel('online'));
+  $('tabDevice').addEventListener('click', () => showPanel('device'));
+  for (const control of document.querySelectorAll('[data-result]')) {
+    control.addEventListener('click', () => {
+      result = control.dataset.result;
+      for (const other of document.querySelectorAll('[data-result]')) other.setAttribute('aria-pressed', String(other === control));
+      renderLists();
+    });
+  }
+  $('colorFilter').addEventListener('change', (event) => { color = event.target.value; renderLists(); });
+
+  $('moreGames').addEventListener('click', () => { allGames = !allGames; renderLists(); });
+  $('moreLeaders').addEventListener('click', () => { allPlayers = !allPlayers; renderLists(); });
+
+  window.addEventListener('dame:view', ({ detail: { view, route, run } }) => {
+    if (view === 'stats') load();
+    if (route === 'same-screen') local('screen'); // both run in the browser, no server call
+    if (route === 'computer') local('computer');
+    if (run) ACTIONS[route]?.();
+  });
+  let finished = false;
+  window.addEventListener('dame:status', ({ detail }) => {
+    status = detail;
+    nowCard();
+    const over = detail.status === 'finished';
+    if (over && !finished) load(); // a game just ended: the numbers have changed
+    finished = over;
+  });
   window.addEventListener('dame:session', (event) => {
     session = event.detail;
     data = null;
     ticket++;
+    found = null;
+    $('topSearch').value = '';
+    allGames = allPlayers = false;
+    showPanel(session ? 'online' : 'device');
     $('dashMessage').textContent = '';
-    if ($('dashboardView').hidden) layout();
-    else load();
+    load(); // the side menu shows these numbers on every screen
   });
   let width = 0;
   new ResizeObserver(([entry]) => {
     if (Math.abs(entry.contentRect.width - width) < 2) return;
     width = entry.contentRect.width;
-    if (width) drawRating();
+    if (width) chart();
   }).observe($('ratingChart'));
+  // The menu's own screens (pages.js) draw with the same parts.
+  globalThis.dameParts = { el, gameRow, playerRow, drawRating, ordinal, showFound };
   load();
 })();

@@ -154,22 +154,6 @@ export function onlineGames({ pool, tx, fail, uuid, turnSeconds }) {
       await send(res, current.id, req.user);
     }));
 
-    app.get('/api/games', auth, handle(async (req, res) => {
-      const found = await pool.query(`${SELECT} WHERE g.status='finished' AND $1 IN (g.white_id,g.black_id) ORDER BY g.finished_at DESC LIMIT 10`, [req.user]);
-      res.json({
-        games: found.rows.map((g) => {
-          const color = g.white_id === req.user ? 'white' : 'black';
-          return {
-            id: g.id,
-            opponent: color === 'white' ? g.black_name : g.white_name,
-            result: g.winner === 'draw' ? 'draw' : g.winner === color ? 'won' : 'lost',
-            reason: g.reason,
-            finishedAt: g.finished_at,
-          };
-        }),
-      });
-    }));
-
     app.get('/api/games/:id', auth, own(async (req, res, g) => {
       lastSeen.set(`${g.id} ${req.user}`, Date.now());
       await expireIfOverdue(g.id);

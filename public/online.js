@@ -136,7 +136,8 @@
     }
     if (!game) return [historyList()];
     if (game.status === 'waiting') {
-      const cancel = button('Cancel', () => act(`/api/games/${game.id}/cancel`, {}), 'quiet');
+      // Leaving the matching address too, so a reload does not start searching again.
+      const cancel = button('Cancel', () => act(`/api/games/${game.id}/cancel`, {}).then(() => showView('play')), 'quiet');
       if (game.kind === 'quick') return [el('p', { className: 'waiting' }, el('span', { className: 'spinner' }), 'Looking for an opponent'), cancel];
       return [line('Send your friend this code', 'muted'), line(game.code, 'code'), shareControl(), cancel];
     }
@@ -157,9 +158,11 @@
   function renderPanel() {
     $('onlineStatus').replaceChildren(...panel().filter(Boolean));
     $('modes').hidden = !!game;
+    $('lobby').toggleAttribute('data-online', !!game); // the computer's settings step aside
     $('newGameButton').hidden = active();
     // Seen on the browser tab when the player is looking at something else.
     document.title = myTurn() ? 'Your turn — DAME' : 'DAME — Checkers';
+    window.dispatchEvent(new CustomEvent('dame:status', { detail: { status: game?.status ?? null, myTurn: !!myTurn() } }));
   }
 
   // Draws the online board into the same grid the local game uses.
@@ -415,7 +418,29 @@
     else renderPanel();
   });
 
-  window.dameOnline = { active, click, render: renderBoard, status: () => game?.status ?? null };
+  // close() puts a game that has ended away, so the board is free again.
+  const close = () => { if (game && !LIVE.includes(game.status)) leave(); };
+
+  // The menu's online entries. A game already being played comes first.
+  function start(kind) { // Quick match and Play a friend: POST /api/games
+    if (!session) return goToSignIn();
+    if (game?.status === 'active') return;
+    close();
+    $('lobbyExtra').replaceChildren();
+    act('/api/games', { kind });
+  }
+  function askCode() { // Join a game: POST /api/games/join, once the code is typed
+    if (!session) return goToSignIn();
+    if (game?.status === 'active') return;
+    close();
+    if (!$('lobbyExtra').childElementCount) $('friendButton').onclick();
+    $('lobbyExtra').querySelector('input')?.focus();
+  }
+  async function sync() { // Play: GET /api/games/current
+    if (!session) return;
+    try { watch((await api('/api/games/current')).game); } catch (e) { $('lobbyMsg').textContent = e.message; }
+  }
+  window.dameOnline = { active, click, close, start, askCode, sync, render: renderBoard, status: () => game?.status ?? null };
 
   // account.js announces sign-in and sign-out of the server account.
   window.addEventListener('dame:session', async (event) => {

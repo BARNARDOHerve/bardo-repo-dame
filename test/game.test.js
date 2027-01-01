@@ -19,7 +19,7 @@ function load() {
   const element = () => ({ style: {}, dataset: {}, classList: { add() {}, toggle() {} }, appendChild() {}, setAttribute() {} });
   const elements = {};
   const context = vm.createContext({
-    document: { getElementById: (id) => (elements[id] ??= element()), createElement: element },
+    document: { getElementById: (id) => (elements[id] ??= element()), createElement: element, querySelectorAll: () => [] },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
     getDemoPlayer: () => null, escapeTxt: String,
   });
@@ -131,4 +131,30 @@ test('style and layout tags are all closed', () => {
     else assert.equal(open.pop(), tag, `unexpected </${tag}>`);
   }
   assert.deepEqual(open, []);
+});
+
+test('the computer answers as Black, and each kind of game is kept', async () => {
+  move(31, 26); // a two-player game is under way
+  // Stand-ins for the worker the page asks, and for its pause between jumps.
+  run(`globalThis.setTimeout = (then) => then();
+    globalThis.Worker = class { postMessage({ id, state }) { const m = DameRules.legalMoves(state)[0]; this.onmessage({ data: { id, moves: [m] } }); } };`);
+  run("setOpponent('computer')");
+  assert.equal(run('state.turn'), 'white');
+  assert.ok(pieceOn(31), 'the computer game starts from the beginning');
+  move(32, 28);
+  assert.equal(run('state.turn'), 'white', 'the computer has had its turn');
+  assert.equal(run("state.board.flat().filter((p) => p?.color === 'black').length"), 20);
+  assert.equal(pieceOn(32), null);
+  run("setOpponent('screen')");
+  assert.ok(pieceOn(26), 'the two-player game is where it was');
+  assert.equal(run('state.turn'), 'black');
+});
+
+test('nobody can move for the computer while it is thinking', () => {
+  run("globalThis.Worker = class { postMessage() {} }; setOpponent('computer')");
+  move(31, 26);
+  assert.equal(message(), 'The computer is thinking…');
+  move(20, 25); // a Black man
+  assert.ok(pieceOn(20), 'it did not move');
+  assert.equal(run('state.turn'), 'black');
 });
